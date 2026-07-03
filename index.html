@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>오승유 오답 클리닉 · 3학년 1학기 기말 (금당중)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #f0f4f4; color: #2d3436; min-height: 100vh; display: flex; justify-content: center; padding: 20px 14px; }
+  .wrap { width: 100%; max-width: 560px; }
+  .card { background: #fff; border-radius: 16px; padding: 26px 22px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 14px; }
+  h1 { font-size: 1.25rem; color: #2e7d6e; margin-bottom: 6px; }
+  .sub { font-size: 0.88rem; color: #778; margin-bottom: 18px; line-height: 1.5; }
+  input[type=text] { width: 100%; padding: 13px; font-size: 1.05rem; border: 1.5px solid #cdd; border-radius: 10px; }
+  .btn { display: block; width: 100%; margin-top: 14px; padding: 14px; font-size: 1.05rem; font-weight: bold; color: #fff; background: #2e7d6e; border: none; border-radius: 10px; cursor: pointer; }
+  .btn:disabled { background: #b8c4c2; cursor: default; }
+  .progress { font-size: 0.85rem; color: #789; margin-bottom: 10px; }
+  .tag { display: inline-block; font-size: 0.72rem; font-weight: bold; color: #2e7d6e; background: #e2efec; border-radius: 6px; padding: 3px 8px; margin-bottom: 10px; }
+  .qtext { font-size: 1.05rem; line-height: 1.65; margin-bottom: 16px; font-weight: bold; }
+  .choice { display: block; width: 100%; text-align: left; padding: 13px 14px; margin-bottom: 9px; font-size: 1rem; line-height: 1.5; background: #f6f9f8; border: 1.5px solid #dde5e3; border-radius: 10px; cursor: pointer; }
+  .choice:active { background: #e2efec; }
+  .num { color: #2e7d6e; font-weight: bold; margin-right: 6px; }
+  .score-big { font-size: 2rem; font-weight: bold; color: #2e7d6e; text-align: center; margin: 10px 0; }
+  #submit-status { text-align: center; font-size: 0.92rem; margin: 12px 0; min-height: 1.2em; }
+  .exp { background: #f6f9f8; border-left: 4px solid #2e7d6e; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; font-size: 0.92rem; line-height: 1.6; }
+  .exp.wrong { border-left-color: #c0392b; }
+  .exp b { color: #2e7d6e; }
+  .exp.wrong b { color: #c0392b; }
+  .exp .cc { display:inline-block; font-size:0.72rem; font-weight:bold; color:#555; background:#eee; border-radius:5px; padding:2px 6px; margin-bottom:4px;}
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 시작 화면 -->
+  <div class="card" id="start-card">
+    <h1>오답 클리닉 🌱</h1>
+    <p class="sub">3학년 1학기 기말 (금당중) 오답 다지기 · 총 22문항<br>틀렸던 개념을 유사문제 2개씩으로 다시 확인해요.<br><b>이름을 입력하고 시작하세요.</b></p>
+    <input type="text" id="name-input" placeholder="이름" maxlength="20" autocomplete="off">
+    <button class="btn" id="start-btn" disabled>시작하기</button>
+  </div>
+
+  <!-- 문제 화면 -->
+  <div class="card hidden" id="quiz-card">
+    <div class="progress" id="progress"></div>
+    <div class="tag" id="qtag"></div>
+    <div class="qtext" id="qtext"></div>
+    <div id="choices"></div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div class="card hidden" id="result-card">
+    <h1>수고했어요! 🎉</h1>
+    <div class="score-big" id="score-line"></div>
+    <div id="submit-status"></div>
+    <button class="btn" id="kakao-btn">지나티처에게 보낼 결과 복사 (백업용)</button>
+    <div style="margin-top:20px">
+      <p class="sub" style="margin-bottom:10px">📝 전체 해설 (원래 틀린 문항 개념과 연결)</p>
+      <div id="explanations"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+
+/* ══════ 결과 자동 전송 (영핏 공통) ══════ */
+var ENGFIT_SUBMIT_URL = "https://script.google.com/macros/s/AKfycbz5IC3cEtaBGW10qZhrjwtjdtGugmcmYb4ZTHS4k-1LOqTRYzW-LfoAPyFB_ShjAqNp/exec";
+
+async function engfitSubmit(r) {
+  var body = JSON.stringify(r);
+  try {
+    var res = await fetch(ENGFIT_SUBMIT_URL, { method: "POST", body: body });
+    var j = await res.json();
+    return j.ok === true;
+  } catch (e) {
+    try {
+      await fetch(ENGFIT_SUBMIT_URL, { method: "POST", mode: "no-cors", body: body });
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+var _engfitSent = false;
+async function engfitSubmitWithStatus(r) {
+  if (_engfitSent) return; _engfitSent = true;
+  var el = document.getElementById("submit-status");
+  el.textContent = "결과 전송 중...";
+  el.style.color = "#888";
+  var ok = await engfitSubmit(r);
+  if (ok) { el.textContent = "✓ 결과가 지나티처에게 자동 전송되었어요"; el.style.color = "#2e7d6e"; }
+  else { el.textContent = "전송이 안 됐어요 — 아래 버튼으로 복사해서 카톡으로 보내주세요!"; el.style.color = "#c0392b"; }
+}
+
+/* ══════ 문제 데이터 (원 시험 틀린 문항 → 유사 변형 2개씩) ══════ */
+var QUESTIONS = [
+  /* ── 원 3번: 대화 흐름상 어색한 문장 ── */
+  { tag: "원 3번 · 대화 흐름",
+    q: "대화의 흐름상 <u>어색한</u> 문장을 고르세요.<br><br>A: I'm really nervous about the swimming race.<br>B: Don't worry. You're a great swimmer.<br>A: But I didn't sleep well last night.<br>B: ______<br>A: You're right. I'll try to relax.",
+    choices: ["Just relax and do your best.", "I'm sure you'll do fine.", "You should give up the race.", "Take a deep breath before you start.", "Everyone feels nervous sometimes."],
+    answer: "You should give up the race.",
+    exp: "<span class='cc'>흐름</span>위로·격려하는 흐름에서 갑자기 '경기를 포기해라'는 <b>모순되는 말</b>이라 어색해요. 원 3번도 신나 있다면서 'We couldn't practice(연습 못 했다)'가 흐름상 어긋난 문장이었죠. 앞뒤 감정·상황이 이어지는지 꼭 확인!" },
+  { tag: "원 3번 · 대화 흐름",
+    q: "대화의 흐름상 <u>어색한</u> 문장을 고르세요.<br><br>A: How was your presentation?<br>B: ______<br>A: That's too bad. Better luck next time.<br>B: Thanks. I'll prepare more next time.",
+    choices: ["It didn't go very well.", "I was too nervous and made mistakes.", "It went perfectly and everyone loved it.", "I forgot some of my lines.", "I wish I had practiced more."],
+    answer: "It went perfectly and everyone loved it.",
+    exp: "<span class='cc'>흐름</span>A가 'That's too bad(안됐다)'라고 반응했으니 B는 발표가 <b>잘 안 됐다</b>고 말해야 자연스러워요. '완벽했다'는 뒤 반응과 모순! 상대 반응과 앞말이 논리적으로 이어지는지 보세요." },
+
+  /* ── 원 4번: 내용 이해(잘못 이해한 친구) ── */
+  { tag: "원 4번 · 내용 일치",
+    q: "다음 글의 내용과 <u>일치하지 않는</u> 것은?<br><br><i>The Darwin Awards are given to people who make foolish decisions. They were created in 1985 on the internet, not by a magazine. The goal is not to praise people, but to remind everyone to be careful.</i>",
+    choices: ["어리석은 결정을 한 사람에게 준다.", "1985년 인터넷에서 만들어졌다.", "잡지사가 처음 시작했다.", "사람을 칭찬하려는 상이 아니다.", "조심하라는 교훈을 주려는 목적이다."],
+    answer: "잡지사가 처음 시작했다.",
+    exp: "<span class='cc'>세부내용</span>글에 'not by a magazine(잡지사가 아님)'이라고 분명히 나와요. 지문이 '~가 아니다/~뿐만 아니라'처럼 <b>부정·범위</b>를 말한 부분을 놓치면 틀려요. 원 4번도 상의 '시작 목적'을 잘못 파악한 선지가 답이었죠." },
+  { tag: "원 4번 · 내용 일치",
+    q: "다음 글을 읽고 <u>잘못</u> 이해한 사람은?<br><br><i>The Golden Raspberry Awards honor the worst movies of the year. They began in 1981 to make fun of bad films in a humorous way. Winners rarely come to accept the prize.</i>",
+    choices: ["가장 나쁜 영화에 주는 상이구나.", "1981년에 시작되었네.", "가장 훌륭한 영화를 칭찬하는 상이구나.", "유머러스하게 혹평하려고 만들었구나.", "수상하러 오는 사람은 드물구나."],
+    answer: "가장 훌륭한 영화를 칭찬하는 상이구나.",
+    exp: "<span class='cc'>세부내용</span>'the worst movies(최악의 영화)'에 주는 상인데 '훌륭한 영화를 칭찬'이라고 <b>반대로</b> 이해하면 오답! 원 4번처럼 글의 핵심 목적을 뒤집은 선지를 조심하세요." },
+
+  /* ── 원 6번: 주어진 문장 삽입 위치 ── */
+  { tag: "원 6번 · 문장 삽입",
+    q: "주어진 문장이 들어가기에 가장 알맞은 곳은?<br><br>주어진 문장: <b>But this idea actually works.</b><br><br>(가) Some farmers play music for their cows. (나) It sounds strange at first. (다) Cows that listen to calm music give more milk. (라) The soft sound helps them relax.",
+    choices: ["(가) 앞 — 맨 처음", "(가) 뒤", "(나) 뒤", "(다) 뒤", "(라) 뒤 — 맨 끝"],
+    answer: "(나) 뒤",
+    exp: "<span class='cc'>연결·지시어</span>주어진 문장 'But this idea actually works(실제로 효과가 있다)'는 '이상하게 들린다(나)' 다음, 효과의 증거(다) 앞에 와야 자연스러워요. <b>But·this</b>가 앞뒤 무엇을 가리키는지가 위치의 열쇠! 원 6번도 'this sounds like a joke'의 this가 받는 자리를 찾는 문제였죠." },
+  { tag: "원 6번 · 문장 삽입",
+    q: "주어진 문장이 들어가기에 가장 알맞은 곳은?<br><br>주어진 문장: <b>For example, one dog learned to skateboard.</b><br><br>(가) Some animals can learn amazing tricks. (나) Dogs are especially good at this. (다) With practice, they can do things that surprise us.",
+    choices: ["(가) 앞 — 맨 처음", "(가) 뒤", "(나) 뒤", "(다) 뒤 — 맨 끝", "어디에도 들어갈 수 없다"],
+    answer: "(나) 뒤",
+    exp: "<span class='cc'>연결·지시어</span>'For example(예를 들면)'은 앞의 일반적 진술을 뒷받침하는 예시예요. '개들이 특히 잘한다(나)' 바로 뒤에 '스케이트보드 타는 개' 예시가 오면 딱 맞죠. 연결어가 가리키는 <b>앞 문장</b>을 찾는 게 핵심!" },
+
+  /* ── 원 8번: 답할 수 없는 질문 ── */
+  { tag: "원 8번 · 답할 수 없는 질문",
+    q: "다음 글을 읽고 답할 수 <u>없는</u> 질문은?<br><br><i>Kenji won a science prize for making a robot that folds laundry. The robot took him three years to build. Many families use it because it saves time. However, it is still quite expensive.</i>",
+    choices: ["What did Kenji win a prize for?", "How long did it take to build the robot?", "Why do many families use the robot?", "How much does the robot cost?", "Is the robot expensive?"],
+    answer: "How much does the robot cost?",
+    exp: "<span class='cc'>근거 유무</span>글에 'expensive(비싸다)'라고만 했지 정확한 <b>가격(How much)</b>은 없어요. '언급됐다'와 '답할 수 있다'는 달라요! 원 8번도 '왜 소에게 이름을 지었는지'가 글에 없어 답할 수 없는 질문이었죠." },
+  { tag: "원 8번 · 답할 수 없는 질문",
+    q: "다음 글을 읽고 답할 수 <u>없는</u> 질문은?<br><br><i>Maria planted a small garden on her school's roof. She grew tomatoes and herbs there. Her classmates helped her water the plants. The vegetables were later used in the cafeteria.</i>",
+    choices: ["Where did Maria plant her garden?", "What did she grow?", "Who helped water the plants?", "Why did Maria decide to start the garden?", "Where were the vegetables used?"],
+    answer: "Why did Maria decide to start the garden?",
+    exp: "<span class='cc'>근거 유무</span>마리아가 '왜' 정원을 시작했는지 <b>이유</b>는 글에 없어요. 무엇을·어디서·누가는 다 나오는데 'Why'만 빠졌죠. 육하원칙 중 빠진 것을 노리는 게 원 8번 유형!" },
+
+  /* ── 원 9번: 상관접속사 + 수일치 ── */
+  { tag: "원 9번 · 상관접속사 수일치",
+    q: "빈칸에 알맞은 것은?<br><br>Either the teacher or the students ______ going to clean the room.",
+    choices: ["are", "is", "am", "be", "was"],
+    answer: "are",
+    exp: "<span class='cc'>수일치</span>either A or B는 <b>가까운 쪽(the students, 복수)</b>에 동사를 맞춰요 → are. 원 9번의 함정이 바로 이 '가까운 주어에 수일치'였죠 (not only A but also B, neither A nor B도 모두 뒤 주어에 맞춤!)." },
+  { tag: "원 9번 · 상관접속사 수일치",
+    q: "어법상 <u>옳은</u> 문장은?",
+    choices: ["Neither Tom nor his friends were late.", "Not only Tom but also his friends was late.", "Both Tom and his friends was late.", "Either Tom or his friends and late.", "Neither Tom and his friends were late."],
+    answer: "Neither Tom nor his friends were late.",
+    exp: "<span class='cc'>짝+수일치</span>정답은 neither <b>nor</b> 짝이 맞고, 가까운 friends(복수)에 were. 나머지는 짝(both–and, either–or, not only–but also)이 틀렸거나 수일치가 틀렸어요. 원 9번은 '짝'과 '가까운 주어 수일치'를 둘 다 봐야 했던 문제(정답 2개)입니다." },
+
+  /* ── 원 18번: It/They + 시제 병렬 ── */
+  { tag: "원 18번 · 수일치·병렬",
+    q: "빈칸 (A)(B)(C)에 들어갈 말이 바르게 짝지어진 것은?<br><br>(A) was a story about two friends who (B) in the same town and (C) each other every day.",
+    choices: ["It … lived … met", "They … lived … met", "It … living … met", "They … living … meeting", "It … lived … meeting"],
+    answer: "It … lived … met",
+    exp: "<span class='cc'>수일치·병렬</span>(A) was가 단수라 <b>It</b>(They면 were). (B)(C)는 과거 시제로 나란히(병렬) → lived, met. 원 18번도 It/They 수일치 + worked·tried 병렬·시제를 함께 보는 문제였어요." },
+  { tag: "원 18번 · 수일치·병렬",
+    q: "빈칸 (A)(B)(C)에 들어갈 말이 바르게 짝지어진 것은?<br><br>She dreamed of (A) a doctor and (B) hard to reach her goal. (C) was not easy, but she never gave up.",
+    choices: ["becoming … worked … It", "becoming … working … They", "become … worked … It", "becoming … work … They", "become … working … It"],
+    answer: "becoming … worked … It",
+    exp: "<span class='cc'>동명사·병렬</span>(A) dream of 뒤엔 동명사 becoming. (B) dreamed와 나란히 과거 worked. (C) was가 단수라 It. 원 18번처럼 '동사형태 + 시제 병렬 + 대명사 수일치'를 한 번에 점검!" },
+
+  /* ── 원 19번: 부사절 주어 생략 오류 ── */
+  { tag: "원 19번 · 부사절 주어",
+    q: "밑줄 친 부분 중 어법상 <u>틀린</u> 것은?",
+    choices: ["When I opened the door, a cat ran out.", "She had already left when I arrived.", "When heard the news, I felt happy.", "I was glad that he came early.", "While she was cooking, I set the table."],
+    answer: "When heard the news, I felt happy.",
+    exp: "<span class='cc'>절의 주어</span>'When heard'는 주어가 없어요 → <b>When I heard the news</b>처럼 주어를 넣거나, 분사구문 'When hearing'으로! 원 19번 답도 'When heard this'(정답: When I heard this)였죠. 접속사절엔 반드시 주어+동사!" },
+  { tag: "원 19번 · 부사절 주어",
+    q: "어법상 <u>옳은</u> 문장은?",
+    choices: ["When I saw him, I waved my hand.", "When saw him, I waved my hand.", "While walked home, it started to rain.", "Because tired, she went to bed early.", "After finished dinner, we watched TV."],
+    answer: "When I saw him, I waved my hand.",
+    exp: "<span class='cc'>절의 주어</span>접속사(when/while/because/after)절에는 <b>주어와 동사</b>가 모두 있어야 해요. 나머지는 주어가 빠졌거나 be동사가 빠졌죠. 주어를 빼려면 분사구문(When seeing him)으로! 원 19번 오답 포인트 그대로예요." },
+
+  /* ── 원 22번: 관계대명사(목적격, what 구분) ── */
+  { tag: "원 22번 · 관계대명사",
+    q: "빈칸에 알맞은 것은?<br><br>He is the man ______ I met at the party yesterday.",
+    choices: ["whom", "which", "what", "whose", "where"],
+    answer: "whom",
+    exp: "<span class='cc'>관계대명사</span>선행사가 사람(the man)이고 목적격이라 <b>whom</b>(who/that도 가능)! which는 사물, what은 선행사가 없을 때예요. 원 22번도 'the character ___ I liked'(사람 목적격 → whom)를 묻는 문제였죠." },
+  { tag: "원 22번 · 관계대명사",
+    q: "빈칸 (A)(B)에 알맞은 것끼리 짝지어진 것은?<br><br>This is the song (A)______ I love, and these are the words (B)______ she wrote.",
+    choices: ["that … that", "what … what", "whom … that", "what … which", "who … what"],
+    answer: "that … that",
+    exp: "<span class='cc'>what 구분</span>(A) the song, (B) the words 모두 <b>선행사가 있는 사물</b>이라 that(또는 which). <b>what은 선행사가 없을 때만</b> 써요 — 'the words what'은 틀려요! 원 22번에서 what을 고르면 안 되는 이유가 이거예요." },
+
+  /* ── 원 서술형2: be well known for ── */
+  { tag: "원 서술형2 · be known for",
+    q: "'그 축제는 아름다운 불꽃놀이로 잘 알려져 있다'를 영어로 바르게 옮긴 것은?",
+    choices: ["The festival is well known for its beautiful fireworks.", "The festival is well knowing for its beautiful fireworks.", "The festival well knows its beautiful fireworks.", "The festival is well known by its beautiful fireworks.", "The festival knows well its beautiful fireworks."],
+    answer: "The festival is well known for its beautiful fireworks.",
+    exp: "<span class='cc'>수동 관용</span>'~로 잘 알려져 있다' = <b>be well known for ~</b> (수동태 + 전치사 for). known(과거분사)이고 knowing 아님, 전치사는 for! 원 서술형2 정답도 <b>The event is well known for its fun atmosphere</b>였어요." },
+  { tag: "원 서술형2 · be known for",
+    q: "빈칸에 들어갈 말로 알맞은 것은?<br><br>Korea is well ______ ______ its delicious food.<br>(한국은 맛있는 음식으로 잘 알려져 있다)",
+    choices: ["known … for", "knowing … for", "known … by", "know … to", "knew … for"],
+    answer: "known … for",
+    exp: "<span class='cc'>수동 관용</span>be well <b>known for</b> — '~로 알려지다'. know의 과거분사 known + 전치사 for. 참고로 be known <b>as</b>(~로서), be known <b>to</b>(~에게)와 구분하면 완벽!" },
+
+  /* ── 원 서술형3: cannot help + -ing ── */
+  { tag: "원 서술형3 · can't help -ing",
+    q: "'나는 웃을 수밖에 없었다'를 바르게 옮긴 것은?",
+    choices: ["I couldn't help laughing.", "I couldn't help to laugh.", "I couldn't help laugh.", "I couldn't help but laughing.", "I didn't help laughing."],
+    answer: "I couldn't help laughing.",
+    exp: "<span class='cc'>동명사</span><b>can't help + 동명사(-ing)</b> = ~할 수밖에 없다. to부정사(to laugh)가 아니에요! 원 서술형3에서 'cannot help <b>to be</b>'라고 쓰면 오답 — 정답은 'cannot help <b>being</b> the first (one)'! (cannot help <b>but</b> + 동사원형 형태도 있음: can't help but laugh)" },
+  { tag: "원 서술형3 · can't help -ing",
+    q: "우리말과 같도록 빈칸에 알맞은 것은?<br><br>I can't help ______ about my future.<br>(나는 내 미래를 걱정할 수밖에 없다)",
+    choices: ["worrying", "to worry", "worry", "worried", "to worrying"],
+    answer: "worrying",
+    exp: "<span class='cc'>동명사</span>can't help 다음엔 <b>동명사(worrying)</b>! '~하지 않을 수 없다'. 원 서술형3 오답의 핵심 — help 뒤에 to부정사를 쓰지 않도록 주의!" },
+
+  /* ── 원 서술형5: 분사구문 → 부사절 ── */
+  { tag: "원 서술형5 · 분사구문→부사절",
+    q: "다음 분사구문을 뜻이 같은 <u>부사절</u>로 바르게 바꾼 것은?<br><br><b>Watching this movie, I could learn a lot.</b>",
+    choices: ["When I watched this movie, I could learn a lot.", "When watched this movie, I could learn a lot.", "When this movie watched, I could learn a lot.", "When I watching this movie, I could learn a lot.", "Watched this movie, I could learn a lot."],
+    answer: "When I watched this movie, I could learn a lot.",
+    exp: "<span class='cc'>전환</span>분사구문 'Watching…'을 부사절로 풀면 <b>접속사 + 주어(I) + 동사(watched)</b> → When I watched this movie. 주어를 빼먹거나(When watched) -ing를 그대로 두면(When I watching) 오답! 원 서술형5 정답 = <b>When(또는 While) I watched this movie</b> (as는 제외 조건!)." },
+  { tag: "원 서술형5 · 분사구문→부사절",
+    q: "밑줄 친 분사구문과 의미가 같은 <u>부사절</u>은?<br><br><b>Feeling tired, she went to bed early.</b>",
+    choices: ["Because she felt tired, she went to bed early.", "Because felt tired, she went to bed early.", "Because she feeling tired, she went to bed early.", "Because tired she, went to bed early.", "She felt tired, she went to bed early."],
+    answer: "Because she felt tired, she went to bed early.",
+    exp: "<span class='cc'>전환</span>이유를 나타내는 분사구문 'Feeling tired'는 <b>Because she felt tired</b>로! 부사절엔 반드시 주어(she)+동사(felt). 원 서술형5처럼 분사구문↔부사절 전환은 '접속사+주어+동사'가 완전한지 확인하세요." }
+];
+
+/* ══════ 진행 로직 ══════ */
+var studentName = "";
+var current = 0;
+var correctCount = 0;
+var wrongNumbers = [];
+var answersLog = [];
+var startTime = 0;
+
+var nameInput = document.getElementById("name-input");
+var startBtn = document.getElementById("start-btn");
+
+nameInput.addEventListener("input", function () {
+  startBtn.disabled = nameInput.value.trim().length === 0;
+});
+
+startBtn.addEventListener("click", function () {
+  studentName = nameInput.value.trim();
+  if (!studentName) return;
+  startTime = Date.now();
+  document.getElementById("start-card").classList.add("hidden");
+  document.getElementById("quiz-card").classList.remove("hidden");
+  showQuestion();
+});
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+var CIRCLED = ["①", "②", "③", "④", "⑤"];
+
+function showQuestion() {
+  var q = QUESTIONS[current];
+  document.getElementById("progress").textContent = (current + 1) + " / " + QUESTIONS.length;
+  document.getElementById("qtag").textContent = q.tag;
+  document.getElementById("qtext").innerHTML = "Q" + (current + 1) + ". " + q.q;
+  var box = document.getElementById("choices");
+  box.innerHTML = "";
+  shuffle(q.choices).forEach(function (c, i) {
+    var b = document.createElement("button");
+    b.className = "choice";
+    b.innerHTML = '<span class="num">' + CIRCLED[i] + "</span>" + c;
+    b.addEventListener("click", function () { pick(c); });
+    box.appendChild(b);
+  });
+}
+
+var locked = false;
+function pick(choice) {
+  if (locked) return; locked = true;
+  var q = QUESTIONS[current];
+  var ok = choice === q.answer;
+  if (ok) correctCount++;
+  else wrongNumbers.push(current + 1);
+  answersLog.push({ no: current + 1, ok: ok, chosen: choice, answer: q.answer });
+  setTimeout(function () {
+    locked = false;
+    current++;
+    if (current < QUESTIONS.length) showQuestion();
+    else showResult();
+  }, 220);
+}
+
+function showResult() {
+  document.getElementById("quiz-card").classList.add("hidden");
+  document.getElementById("result-card").classList.remove("hidden");
+  document.getElementById("score-line").textContent = correctCount + " / " + QUESTIONS.length;
+
+  var expBox = document.getElementById("explanations");
+  QUESTIONS.forEach(function (q, i) {
+    var log = answersLog[i];
+    var d = document.createElement("div");
+    d.className = "exp" + (log.ok ? "" : " wrong");
+    d.innerHTML = "<b>Q" + (i + 1) + " [" + q.tag + "]. " +
+      (log.ok ? "정답!" : "오답 (내 답: " + log.chosen + " → 정답: " + q.answer + ")") +
+      "</b><br>" + q.exp;
+    expBox.appendChild(d);
+  });
+
+  engfitSubmitWithStatus({
+    quizId: "clinic-osy-0703",
+    quizTitle: "오승유 오답 클리닉 (3-1 기말 · 금당중)",
+    student: studentName,
+    score: correctCount,
+    total: QUESTIONS.length,
+    wrong: wrongNumbers,
+    durationSec: Math.round((Date.now() - startTime) / 1000),
+    detail: answersLog
+  });
+}
+
+document.getElementById("kakao-btn").addEventListener("click", function () {
+  var msg = "[오승유 오답 클리닉 결과]\n학생: " + studentName +
+            "\n점수: " + correctCount + "/" + QUESTIONS.length +
+            "\n틀린 문항: " + (wrongNumbers.length ? wrongNumbers.join(", ") : "없음");
+  navigator.clipboard.writeText(msg).then(function () {
+    document.getElementById("kakao-btn").textContent = "복사 완료! 카톡에 붙여넣기 하세요 ✓";
+  }).catch(function () {
+    prompt("아래 내용을 길게 눌러 복사하세요", msg);
+  });
+});
+</script>
+</body>
+</html>
